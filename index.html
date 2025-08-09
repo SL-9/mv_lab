@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>画像から動画生成ツール</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'pulse-slow': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' }
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .dark .gradient-bg {
+            background: linear-gradient(135deg, #2d3748 0%, #4a5568 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+    <!-- ダークモード切替ボタン -->
+    <div class="fixed top-4 right-4 z-50">
+        <button id="darkModeToggle" class="p-2 rounded-full bg-white dark:bg-gray-800 shadow-lg hover:shadow-xl transition-all duration-300">
+            <svg class="w-6 h-6 text-gray-800 dark:text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path class="dark:hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                <path class="hidden dark:block" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+            </svg>
+        </button>
+    </div>
+
+    <div class="min-h-screen">
+        <!-- ヘッダー -->
+        <header class="gradient-bg text-white py-8">
+            <div class="container mx-auto px-4 text-center">
+                <h1 class="text-4xl md:text-5xl font-bold mb-4 animate-fade-in">
+                    🎬 画像から動画生成ツール
+                </h1>
+                <p class="text-xl opacity-90 animate-slide-up">
+                    1枚の画像から美しいモーション動画を作成
+                </p>
+            </div>
+        </header>
+
+        <!-- メインコンテンツ -->
+        <main class="container mx-auto px-4 py-8">
+            <!-- ステップインジケーター -->
+            <div class="flex justify-center mb-8 md:mb-12 px-4">
+                <!-- デスクトップ表示（1行） -->
+                <div class="hidden sm:flex items-center justify-center gap-4 max-w-full">
+                    <div class="step-indicator active flex flex-col items-center" data-step="1">
+                        <div class="w-10 h-10 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-base">1</div>
+                        <span class="text-sm mt-2 text-center whitespace-nowrap">画像アップロード</span>
+                    </div>
+                    <div class="w-4 md:w-8 h-0.5 bg-gray-300 dark:bg-gray-600 flex-shrink-0"></div>
+                    <div class="step-indicator flex flex-col items-center" data-step="2">
+                        <div class="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-600 text-gray-600 dark:text-gray-400 flex items-center justify-center font-bold text-base">2</div>
+                        <span class="text-sm mt-2 text-center text-gray-600 dark:text-gray-400 whitespace-nowrap">モーション選択</span>
+                    </div>
+                    <div class="w-4 md:w-8 h-0.5 bg-gray-300 dark:bg-gray-600 flex-shrink-0"></div>
+                    <div class="step-indicator flex flex-col items-center" data-step="3">
+                        <div class="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-600 text-gray-600 dark:text-gray-400 flex items-center justify-center font-bold text-base">3</div>
+                        <span class="text-sm mt-2 text-center text-gray-600 dark:text-gray-400 whitespace-nowrap">プレビュー</span>
+                    </div>
+                    <div class="w-4 md:w-8 h-0.5 bg-gray-300 dark:bg-gray-600 flex-shrink-0"></div>
+                    <div class="step-indicator flex flex-col items-center" data-step="4">
+                        <div class="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-600 text-gray-600 dark:text-gray-400 flex items-center justify-center font-bold text-base">4</div>
+                        <span class="text-sm mt-2 text-center text-gray-600 dark:text-gray-400 whitespace-nowrap">動画書き出し</span>
+                    </div>
+                </div>
+                
+                <!-- モバイル表示（2行） -->
+                <div class="sm:hidden flex flex-col items-center gap-4 max-w-full">
+                    <!-- 上段：ステップ1、2 -->
+                    <div class="flex items-center gap-4">
+                        <div class="step-indicator active flex flex-col items-center" data-step="1">
+                            <div class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold text-sm">1</div>
+                            <span class="text-xs mt-1 text-center whitespace-nowrap">画像アップロード</span>
+                        </div>
+                        <div class="w-6 h-0.5 bg-gray-300 dark:bg-gray-600 flex-shrink-0"></div>
+                        <div class="step-indicator flex flex-col items-center" data-step="2">
+                            <div class="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-600 text-gray-600 dark:text-gray-400 flex items-center justify-center font-bold text-sm">2</div>
+                            <span class="text-xs mt-1 text-center text-gray-600 dark:text-gray-400 whitespace-nowrap">モーション選択</span>
+                        </div>
+                    </div>
+                    
+                    <!-- 縦の接続線 -->
+                    <div class="w-0.5 h-4 bg-gray-300 dark:bg-gray-600"></div>
+                    
+                    <!-- 下段：ステップ3、4 -->
+                    <div class="flex items-center gap-4">
+                        <div class="step-indicator flex flex-col items-center" data-step="3">
+                            <div class="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-600 text-gray-600 dark:text-gray-400 flex items-center justify-center font-bold text-sm">3</div>
+                            <span class="text-xs mt-1 text-center text-gray-600 dark:text-gray-400 whitespace-nowrap">プレビュー</span>
+                        </div>
+                        <div class="w-6 h-0.5 bg-gray-300 dark:bg-gray-600 flex-shrink-0"></div>
+                        <div class="step-indicator flex flex-col items-center" data-step="4">
+                            <div class="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-600 text-gray-600 dark:text-gray-400 flex items-center justify-center font-bold text-sm">4</div>
+                            <span class="text-xs mt-1 text-center text-gray-600 dark:text-gray-400 whitespace-nowrap">動画書き出し</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ステップ1: 画像アップロード -->
+            <div id="step1" class="step-content">
+                <div class="max-w-2xl mx-auto">
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 animate-fade-in">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-white mb-6 text-center">
+                            📸 画像をアップロード
+                        </h2>
+                        
+                        <div id="dropZone" class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-12 text-center hover:border-blue-500 dark:hover:border-blue-400 transition-colors duration-300 cursor-pointer">
+                            <div class="space-y-4">
+                                <div class="text-6xl">📁</div>
+                                <div>
+                                    <p class="text-xl font-semibold text-gray-700 dark:text-gray-300 mb-2">
+                                        画像をドラッグ&ドロップ
+                                    </p>
+                                    <p class="text-gray-500 dark:text-gray-400 mb-4">
+                                        または クリックして選択
+                                    </p>
+                                    <p class="text-sm text-gray-400 dark:text-gray-500">
+                                        対応形式: JPG, PNG, WebP
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <input type="file" id="imageInput" accept="image/*" class="hidden">
+                        
+                        <div id="imagePreview" class="mt-6 hidden">
+                            <img id="previewImg" class="w-full max-w-md mx-auto rounded-lg shadow-lg">
+                            <div class="text-center mt-4">
+                                <button id="nextToMotion" class="bg-blue-500 hover:bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold transition-colors duration-300">
+                                    次へ：モーション選択 →
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ステップ2: モーション選択 -->
+            <div id="step2" class="step-content hidden">
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-white mb-6 text-center">
+                            🎭 モーションエフェクトを選択
+                        </h2>
+                        
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mb-6 sm:mb-8">
+                            <!-- Ken Burns効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="kenburns">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">🔍</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">Ken Burns効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">ゆっくりとしたズームイン・アウト</p>
+                            </div>
+                            
+                            <!-- パン効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="pan">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">↔️</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">パン効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">横・縦方向への移動</p>
+                            </div>
+                            
+                            <!-- フェード効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="fade">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">✨</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">フェード効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">フェードイン・アウト</p>
+                            </div>
+                            
+                            <!-- 回転効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="rotate">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">🔄</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">回転効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">ゆっくりとした回転</p>
+                            </div>
+                            
+                            <!-- スライド効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="slide">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">📱</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">スライド効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">画面をスライド移動</p>
+                            </div>
+                            
+                            <!-- パルス効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="pulse">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">💓</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">パルス効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">リズミカルな拡大縮小</p>
+                            </div>
+                            
+                            <!-- スパークル効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="sparkle">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">✨</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">スパークル効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">きらきら動く輝きエフェクト</p>
+                            </div>
+                            
+                            <!-- クリスタル効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="crystal">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">💎</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">クリスタル効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">透明な結晶のような美しいエフェクト</p>
+                            </div>
+                            
+                            <!-- パーティクル効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="particles">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">✨</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">パーティクル効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">空中に舞う光の粒子・ホコリ</p>
+                            </div>
+                            
+                            <!-- オーロラ効果 -->
+                            <div class="motion-option bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900 transition-colors duration-300" data-motion="aurora">
+                                <div class="text-3xl sm:text-4xl mb-3 sm:mb-4 text-center">🌌</div>
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-2 text-center sm:text-left">オーロラ効果</h3>
+                                <p class="text-gray-600 dark:text-gray-300 text-xs sm:text-sm text-center sm:text-left leading-relaxed">流れるグラデーション光</p>
+                            </div>
+                        </div>
+                        
+                        <!-- モーション設定 -->
+                        <div id="motionSettings" class="bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6 mb-4 sm:mb-6 hidden">
+                            <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-3 sm:mb-4 text-center sm:text-left">設定をカスタマイズ</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                <div class="space-y-2">
+                                    <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">動画の長さ (秒)</label>
+                                    <input type="range" id="durationSlider" min="3" max="10" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                    <span id="durationValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">5秒</span>
+                                </div>
+                                <div class="space-y-2">
+                                    <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">エフェクトの強さ</label>
+                                    <input type="range" id="intensitySlider" min="1" max="10" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                    <span id="intensityValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">5</span>
+                                </div>
+                            </div>
+                            
+                            <!-- ループ設定 -->
+                            <div class="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-200 dark:border-gray-600">
+                                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-0">
+                                    <div class="flex-1">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">🔄 ループ再生</label>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">アニメーションを違和感なく繰り返し再生</p>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer flex-shrink-0 self-center sm:self-auto">
+                                        <input type="checkbox" id="loopToggle" class="sr-only peer">
+                                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <!-- スパークル専用設定 -->
+                            <div id="sparkleSettings" class="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-200 dark:border-gray-600 hidden">
+                                <h4 class="text-sm sm:text-base font-semibold text-gray-800 dark:text-white mb-3 text-center sm:text-left">✨ スパークル設定</h4>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">輝きの大きさ</label>
+                                        <input type="range" id="sparkleSizeSlider" min="1" max="10" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="sparkleSizeValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">5</span>
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">透明度</label>
+                                        <input type="range" id="sparkleOpacitySlider" min="1" max="10" value="3" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="sparkleOpacityValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">3</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- クリスタル専用設定 -->
+                            <div id="crystalSettings" class="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-200 dark:border-gray-600 hidden">
+                                <h4 class="text-sm sm:text-base font-semibold text-gray-800 dark:text-white mb-3 text-center sm:text-left">💎 クリスタル設定</h4>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">結晶の大きさ</label>
+                                        <input type="range" id="crystalSizeSlider" min="1" max="10" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="crystalSizeValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">5</span>
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">透明度</label>
+                                        <input type="range" id="crystalOpacitySlider" min="1" max="10" value="4" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="crystalOpacityValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">4</span>
+                                    </div>
+                                </div>
+                                
+                                <!-- フルスクリーンオプション -->
+                                <div class="mt-3 sm:mt-4 pt-3 border-t border-gray-200 dark:border-gray-600">
+                                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-0">
+                                        <div class="flex-1">
+                                            <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">🌌 フルスクリーン展開</label>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">結晶を画面いっぱいに広げる</p>
+                                        </div>
+                                        <label class="relative inline-flex items-center cursor-pointer flex-shrink-0 self-center sm:self-auto">
+                                            <input type="checkbox" id="crystalFullscreenToggle" class="sr-only peer">
+                                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- パーティクル設定 -->
+                            <div id="particlesSettings" class="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-200 dark:border-gray-600 hidden">
+                                <h4 class="text-sm sm:text-base font-semibold text-gray-800 dark:text-white mb-3 text-center sm:text-left">✨ パーティクル設定</h4>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">粒子の密度</label>
+                                        <input type="range" id="particleDensitySlider" min="1" max="10" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="particleDensityValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">5</span>
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">粒子の大きさ</label>
+                                        <input type="range" id="particleSizeSlider" min="1" max="10" value="4" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="particleSizeValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">4</span>
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">動きの速さ</label>
+                                        <input type="range" id="particleSpeedSlider" min="1" max="10" value="3" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="particleSpeedValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">3</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- オーロラ設定 -->
+                            <div id="auroraSettings" class="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-200 dark:border-gray-600 hidden">
+                                <h4 class="text-sm sm:text-base font-semibold text-gray-800 dark:text-white mb-3 text-center sm:text-left">🌌 オーロラ設定</h4>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">オーロラの流れ</label>
+                                        <input type="range" id="auroraFlowSlider" min="1" max="10" value="5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="auroraFlowValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">5</span>
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">色の鮮やかさ</label>
+                                        <input type="range" id="auroraVibrancySlider" min="1" max="10" value="6" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="auroraVibrancyValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">6</span>
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">波の高さ</label>
+                                        <input type="range" id="auroraHeightSlider" min="1" max="10" value="4" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-600">
+                                        <span id="auroraHeightValue" class="text-xs sm:text-sm text-gray-600 dark:text-gray-400 block text-center sm:text-left">4</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center mt-6 sm:mt-8 px-4">
+                            <button id="backToUpload" class="w-full sm:w-auto bg-gray-500 hover:bg-gray-600 text-white px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-semibold transition-colors duration-300 text-sm sm:text-base">
+                                ← 戻る
+                            </button>
+                            <button id="nextToPreview" class="w-full sm:w-auto bg-blue-500 hover:bg-blue-600 text-white px-6 sm:px-8 py-2 sm:py-3 rounded-lg font-semibold transition-colors duration-300 text-sm sm:text-base" disabled>
+                                次へ：プレビュー →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ステップ3: プレビュー -->
+            <div id="step3" class="step-content hidden">
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8">
+                        <h2 class="text-2xl font-bold text-gray-800 dark:text-white mb-6 text-center">
+                            👀 プレビュー
+                        </h2>
+                        
+                        <div class="bg-black rounded-xl overflow-hidden mb-6 relative">
+                            <canvas id="previewCanvas" class="w-full h-auto max-h-96"></canvas>
+                            <div class="absolute inset-0 flex items-center justify-center" id="previewLoading">
+                                <div class="text-white text-lg">プレビューを準備中...</div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-center space-x-4 mb-6">
+                            <button id="playPreview" class="bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-semibold transition-colors duration-300">
+                                ▶️ 再生
+                            </button>
+                            <button id="pausePreview" class="bg-yellow-500 hover:bg-yellow-600 text-white px-6 py-3 rounded-lg font-semibold transition-colors duration-300">
+                                ⏸️ 一時停止
+                            </button>
+                            <button id="resetPreview" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-semibold transition-colors duration-300">
+                                🔄 リセット
+                            </button>
+                        </div>
+                        
+                        <div class="text-center">
+                            <button id="backToMotion" class="bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-lg font-semibold mr-4 transition-colors duration-300">
+                                ← 戻る
+                            </button>
+                            <button id="nextToExport" class="bg-blue-500 hover:bg-blue-600 text-white px-8 py-3 rounded-lg font-semibold transition-colors duration-300">
+                                次へ：動画書き出し →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ステップ4: 動画書き出し -->
+            <div id="step4" class="step-content hidden">
+                <div class="max-w-2xl mx-auto px-4">
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-4 sm:p-6 md:p-8">
+                        <h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white mb-4 sm:mb-6 text-center">
+                            🎦 動画を書き出し
+                        </h2>
+                        
+                        <div class="space-y-4 sm:space-y-6">
+                            <div class="bg-gray-50 dark:bg-gray-700 rounded-xl p-4 sm:p-6">
+                                <h3 class="text-base sm:text-lg font-semibold text-gray-800 dark:text-white mb-3 sm:mb-4 text-center sm:text-left">出力設定</h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 text-center sm:text-left">フォーマット</label>
+                                        <select id="formatSelect" class="w-full p-2 sm:p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm sm:text-base">
+                                            <option value="webm">WebM</option>
+                                            <option value="mp4">MP4</option>
+                                        </select>
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="block text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 text-center sm:text-left">品質</label>
+                                        <select id="qualitySelect" class="w-full p-2 sm:p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-800 dark:text-white text-sm sm:text-base">
+                                            <option value="high">高品質</option>
+                                            <option value="medium" selected>標準</option>
+                                            <option value="low">低品質（高速）</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="exportProgress" class="bg-blue-50 dark:bg-blue-900 rounded-xl p-4 sm:p-6 hidden">
+                                <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 text-center sm:text-left">
+                                    <div class="animate-spin rounded-full h-6 w-6 sm:h-8 sm:w-8 border-b-2 border-blue-500 flex-shrink-0"></div>
+                                    <div class="flex-1">
+                                        <p class="text-blue-800 dark:text-blue-200 font-semibold text-sm sm:text-base">動画を生成中...</p>
+                                        <p class="text-blue-600 dark:text-blue-300 text-xs sm:text-sm" id="progressText">準備中...</p>
+                                    </div>
+                                </div>
+                                <div class="mt-3 sm:mt-4">
+                                    <div class="bg-blue-200 dark:bg-blue-800 rounded-full h-2">
+                                        <div id="progressBar" class="bg-blue-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div id="exportComplete" class="bg-green-50 dark:bg-green-900 rounded-xl p-4 sm:p-6 hidden">
+                                <div class="text-center">
+                                    <div class="text-3xl sm:text-4xl mb-3 sm:mb-4">🎉</div>
+                                    <h3 class="text-base sm:text-lg font-semibold text-green-800 dark:text-green-200 mb-3 sm:mb-4">動画の生成が完了しました！</h3>
+                                    <button id="downloadVideo" class="w-full sm:w-auto bg-green-500 hover:bg-green-600 text-white px-6 sm:px-8 py-2 sm:py-3 rounded-lg font-semibold transition-colors duration-300 text-sm sm:text-base">
+                                        📥 動画をダウンロード
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center items-center">
+                                <button id="backToPreview" class="w-full sm:w-auto bg-gray-500 hover:bg-gray-600 text-white px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-semibold transition-colors duration-300 text-sm sm:text-base">
+                                    ← 戻る
+                                </button>
+                                <button id="startExport" class="w-full sm:w-auto bg-red-500 hover:bg-red-600 text-white px-6 sm:px-8 py-2 sm:py-3 rounded-lg font-semibold transition-colors duration-300 text-sm sm:text-base">
+                                    🎦 動画生成開始
+                                </button>
+                                <button id="createNew" class="w-full sm:w-auto bg-blue-500 hover:bg-blue-600 text-white px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-semibold transition-colors duration-300 text-sm sm:text-base hidden">
+                                    🆕 新しい動画を作成
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- フッター -->
+        <footer class="bg-gray-800 dark:bg-gray-900 text-white py-8 mt-12">
+            <div class="container mx-auto px-4 text-center">
+                <p class="text-gray-300">© 2024 画像から動画生成ツール - ブラウザ内で完結する動画作成</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Scripts -->
+    <!-- ブラウザネイティブの動画生成機能を使用（CDN依存なし） -->
+    <script>
+        // ブラウザネイティブ動画生成の状態管理
+        window.videoGeneratorStatus = {
+            mediaRecorderSupported: false,
+            canvasStreamSupported: false,
+            ready: false,
+            error: null
+        };
+        
+        // ブラウザの動画生成機能をチェック
+        function checkVideoGenerationSupport() {
+            try {
+                console.log('📦 ブラウザの動画生成機能をチェック中...');
+                
+                // MediaRecorder APIのサポートをチェック
+                if (typeof MediaRecorder !== 'undefined') {
+                    window.videoGeneratorStatus.mediaRecorderSupported = true;
+                    console.log('✅ MediaRecorder APIがサポートされています');
+                } else {
+                    console.warn('⚠️ MediaRecorder APIがサポートされていません');
+                }
+                
+                // CanvasのcaptureStreamのサポートをチェック
+                const testCanvas = document.createElement('canvas');
+                if (typeof testCanvas.captureStream === 'function') {
+                    window.videoGeneratorStatus.canvasStreamSupported = true;
+                    console.log('✅ Canvas captureStreamがサポートされています');
+                } else {
+                    console.warn('⚠️ Canvas captureStreamがサポートされていません');
+                }
+                
+                // サポートされている動画形式をチェック
+                const supportedTypes = [
+                    'video/webm;codecs=vp9',
+                    'video/webm;codecs=vp8',
+                    'video/webm',
+                    'video/mp4'
+                ];
+                
+                window.videoGeneratorStatus.supportedFormats = [];
+                
+                for (const type of supportedTypes) {
+                    if (MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(type)) {
+                        window.videoGeneratorStatus.supportedFormats.push(type);
+                        console.log(`✅ サポートされている形式: ${type}`);
+                    }
+                }
+                
+                // 動画生成機能が使用可能か判定
+                if (window.videoGeneratorStatus.mediaRecorderSupported && 
+                    window.videoGeneratorStatus.canvasStreamSupported && 
+                    window.videoGeneratorStatus.supportedFormats.length > 0) {
+                    
+                    window.videoGeneratorStatus.ready = true;
+                    console.log('✅ ブラウザネイティブ動画生成機能が利用可能です');
+                    console.log('📝 サポート情報:', {
+                        mediaRecorder: window.videoGeneratorStatus.mediaRecorderSupported,
+                        canvasStream: window.videoGeneratorStatus.canvasStreamSupported,
+                        formats: window.videoGeneratorStatus.supportedFormats
+                    });
+                } else {
+                    throw new Error('このブラウザでは動画生成機能がサポートされていません。ChromeまたはFirefoxの最新版を使用してください。');
+                }
+                
+            } catch (error) {
+                console.error('❌ 動画生成機能のチェックエラー:', error);
+                window.videoGeneratorStatus.error = error;
+                window.videoGeneratorStatus.ready = false;
+                
+                // ユーザーにエラーを通知
+                if (document.readyState === 'complete') {
+                    setTimeout(() => {
+                        alert(`動画生成機能の初期化に失敗しました。\n\nエラー: ${error.message}\n\n解決策:\n1. ChromeまたはFirefoxの最新版を使用\n2. ブラウザを更新\n3. シークレットモードで試行`);
+                    }, 1000);
+                }
+            }
+        }
+        
+        // ページ読み込み後に動画生成機能をチェック
+        document.addEventListener('DOMContentLoaded', checkVideoGenerationSupport);
+    </script>
+    <script src="app.js"></script>
+</body>
+</html>
